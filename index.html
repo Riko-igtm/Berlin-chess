@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Schach mit Berlin-Quiz</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=DM+Mono:wght@400;500&display=swap');
+
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#1a1208;color:#f0e6c8;font-family:'DM Mono',monospace;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:20px 10px}
+
+  h1{font-family:'Playfair Display',serif;font-size:1.6rem;color:#d4a843;text-align:center;margin-bottom:4px;letter-spacing:2px}
+  .subtitle{font-size:0.7rem;color:#8a7a5a;letter-spacing:3px;text-transform:uppercase;margin-bottom:16px;text-align:center}
+
+  .scores{display:flex;gap:24px;margin-bottom:14px;font-size:0.75rem;color:#a09070}
+  .score-item span{color:#d4a843;font-weight:500}
+
+  .status-bar{background:#2a1e0a;border:1px solid #4a3a1a;border-radius:6px;padding:8px 16px;margin-bottom:12px;font-size:0.72rem;color:#c8b888;min-width:340px;text-align:center;min-height:34px;display:flex;align-items:center;justify-content:center}
+
+  .board-wrap{position:relative}
+  .coords-top,.coords-bottom{display:grid;grid-template-columns:24px repeat(8,52px);font-size:0.65rem;color:#6a5a3a;text-align:center;user-select:none}
+  .coords-top{margin-bottom:2px}
+  .coords-bottom{margin-top:2px}
+  .coord-label{display:flex;align-items:center;justify-content:center}
+
+  .board-outer{display:flex;align-items:center}
+  .coords-left,.coords-right{display:flex;flex-direction:column;width:22px;font-size:0.65rem;color:#6a5a3a;text-align:center;user-select:none}
+  .coords-left .coord-label,.coords-right .coord-label{height:52px;display:flex;align-items:center;justify-content:center}
+
+  .board{display:grid;grid-template-columns:repeat(8,52px);grid-template-rows:repeat(8,52px);border:2px solid #5a4520;border-radius:4px;overflow:hidden;box-shadow:0 0 40px rgba(0,0,0,0.8)}
+
+  .cell{width:52px;height:52px;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;font-size:1.8rem;transition:background 0.15s}
+  .cell.light{background:#e8d5a3}
+  .cell.dark{background:#8b6635}
+  .cell.selected{background:#d4a843 !important;box-shadow:inset 0 0 0 3px #f0c040}
+  .cell.valid-move::after{content:'';position:absolute;width:18px;height:18px;background:rgba(212,168,67,0.6);border-radius:50%;pointer-events:none}
+  .cell.valid-capture{box-shadow:inset 0 0 0 3px rgba(212,68,68,0.8) !important}
+  .cell.check-king{background:#c04040 !important}
+  .cell:hover:not(.selected){filter:brightness(1.12)}
+
+  .piece{user-select:none;line-height:1;transition:transform 0.1s}
+  .piece:hover{transform:scale(1.1)}
+
+  .panel{margin-top:16px;width:100%;max-width:440px}
+
+  .turn-indicator{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:0.75rem;color:#a09070}
+  .turn-dot{width:12px;height:12px;border-radius:50%;border:2px solid #5a4520}
+  .turn-dot.white{background:#f0e6c8}
+  .turn-dot.black{background:#1a1208;border-color:#a09070}
+
+  .quiz-box{background:#2a1e0a;border:1px solid #d4a843;border-radius:8px;padding:16px;margin-top:10px;display:none;animation:fadeIn 0.3s ease}
+  .quiz-box.active{display:block}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+  .quiz-title{font-family:'Playfair Display',serif;color:#d4a843;font-size:0.95rem;margin-bottom:6px}
+  .quiz-q{font-size:0.8rem;color:#f0e6c8;margin-bottom:3px;line-height:1.5}
+  .quiz-hint{font-size:0.7rem;color:#8a7a5a;margin-bottom:12px;line-height:1.4}
+  .quiz-attempts{font-size:0.68rem;color:#8a7a5a;margin-bottom:8px}
+  .quiz-input-row{display:flex;gap:8px}
+  .quiz-input{flex:1;background:#1a1208;border:1px solid #5a4520;border-radius:4px;color:#f0e6c8;padding:8px 10px;font-family:'DM Mono',monospace;font-size:0.8rem;outline:none}
+  .quiz-input:focus{border-color:#d4a843}
+  .quiz-btn{background:#d4a843;border:none;border-radius:4px;color:#1a1208;padding:8px 14px;font-family:'DM Mono',monospace;font-size:0.78rem;font-weight:500;cursor:pointer;transition:background 0.15s}
+  .quiz-btn:hover{background:#e8c060}
+  .quiz-feedback{margin-top:8px;font-size:0.75rem;min-height:18px}
+  .quiz-feedback.ok{color:#6ab870}
+  .quiz-feedback.ko{color:#c05050}
+
+  .history{margin-top:12px;font-size:0.65rem;color:#6a5a3a;max-height:44px;overflow:hidden;line-height:1.8}
+
+  .btn-row{display:flex;gap:8px;margin-top:10px}
+  .btn-secondary{background:transparent;border:1px solid #5a4520;border-radius:4px;color:#a09070;padding:6px 14px;font-family:'DM Mono',monospace;font-size:0.72rem;cursor:pointer;transition:all 0.15s}
+  .btn-secondary:hover{border-color:#d4a843;color:#d4a843}
+
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,0.85);display:none;align-items:center;justify-content:center;z-index:100}
+  .overlay.active{display:flex}
+  .overlay-box{background:#2a1e0a;border:2px solid #d4a843;border-radius:12px;padding:32px;text-align:center;max-width:320px}
+  .overlay-box h2{font-family:'Playfair Display',serif;color:#d4a843;font-size:1.4rem;margin-bottom:8px}
+  .overlay-box p{color:#a09070;font-size:0.8rem;margin-bottom:20px}
+  .overlay-box button{background:#d4a843;border:none;border-radius:6px;color:#1a1208;padding:10px 28px;font-family:'DM Mono',monospace;font-size:0.85rem;font-weight:500;cursor:pointer}
+</style>
+</head>
+<body>
+
+<h1>♟ Schach mit Berlin-Quiz ♟</h1>
+<div class="subtitle">Échecs · Questions sur Berlin · 2 joueurs</div>
+
+<div class="scores">
+  <div class="score-item">Blancs ♔ — Quiz réussis : <span id="sw">0</span></div>
+  <div class="score-item">Noirs ♚ — Quiz réussis : <span id="sb">0</span></div>
+</div>
+
+<div class="status-bar" id="status">Blancs commencent. Sélectionnez une pièce.</div>
+
+<div class="board-wrap">
+  <div class="coords-top">
+    <div></div>
+    <div class="coord-label">a</div><div class="coord-label">b</div><div class="coord-label">c</div>
+    <div class="coord-label">d</div><div class="coord-label">e</div><div class="coord-label">f</div>
+    <div class="coord-label">g</div><div class="coord-label">h</div>
+  </div>
+  <div class="board-outer">
+    <div class="coords-left" id="coords-left"></div>
+    <div class="board" id="board"></div>
+    <div class="coords-right" id="coords-right"></div>
+  </div>
+  <div class="coords-bottom">
+    <div></div>
+    <div class="coord-label">a</div><div class="coord-label">b</div><div class="coord-label">c</div>
+    <div class="coord-label">d</div><div class="coord-label">e</div><div class="coord-label">f</div>
+    <div class="coord-label">g</div><div class="coord-label">h</div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="turn-indicator">
+    <div class="turn-dot" id="turn-dot"></div>
+    <span id="turn-text">Tour des Blancs</span>
+  </div>
+
+  <div class="quiz-box" id="quiz-box">
+    <div class="quiz-title">🎯 Quiz Berlin — Pour capturer !</div>
+    <div class="quiz-q" id="quiz-q"></div>
+    <div class="quiz-hint" id="quiz-hint"></div>
+    <div class="quiz-attempts" id="quiz-attempts"></div>
+    <div class="quiz-input-row">
+      <input class="quiz-input" id="quiz-input" type="text" placeholder="Votre réponse en allemand..." autocomplete="off">
+      <button class="quiz-btn" id="quiz-submit">Valider</button>
+    </div>
+    <div class="quiz-feedback" id="quiz-feedback"></div>
+  </div>
+
+  <div class="history" id="history"></div>
+
+  <div class="btn-row">
+    <button class="btn-secondary" id="btn-new">Nouvelle partie</button>
+    <button class="btn-secondary" id="btn-resign">Abandonner</button>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="overlay-box">
+    <h2 id="overlay-title"></h2>
+    <p id="overlay-msg"></p>
+    <button id="overlay-btn">Nouvelle partie</button>
+  </div>
+</div>
+
+<script>
+const QUESTIONS=[
+  {q:"Wie heißt das bekannteste Tor in Berlin?",h:"(Comment s'appelle la porte la plus célèbre de Berlin ?)",a:["brandenburger tor","brandenburger","das brandenburger tor"],ok:"Das Brandenburger Tor"},
+  {q:"In welchem Jahr fiel die Berliner Mauer?",h:"(En quelle année le mur de Berlin est-il tombé ?)",a:["1989"],ok:"1989"},
+  {q:"Wie heißt der große Park mitten in Berlin?",h:"(Comment s'appelle le grand parc au centre de Berlin ?)",a:["tiergarten","der tiergarten"],ok:"Der Tiergarten"},
+  {q:"Welcher Fluss fließt durch Berlin?",h:"(Quelle rivière traverse Berlin ?)",a:["spree","die spree"],ok:"Die Spree"},
+  {q:"Wie viele Bezirke hat Berlin?",h:"(Combien d'arrondissements Berlin a-t-il ?)",a:["12"],ok:"12"},
+  {q:"Wie heißt der Berliner Fernsehturm auf Englisch?",h:"(Comment dit-on 'Fernsehturm' en anglais ?)",a:["tv tower","television tower"],ok:"TV Tower"},
+  {q:"Wie heißt das berühmte Museum auf der Museumsinsel?",h:"(Célèbre musée de l'île des musées ?)",a:["pergamonmuseum","pergamon","das pergamonmuseum"],ok:"Das Pergamonmuseum"},
+  {q:"Was ist die Hauptstadt von Deutschland?",h:"(Quelle est la capitale de l'Allemagne ?)",a:["berlin"],ok:"Berlin"},
+  {q:"Wie heißt der berühmte Platz in Berlin-Mitte?",h:"(Célèbre place à Berlin-Mitte ?)",a:["alexanderplatz","der alexanderplatz","alex"],ok:"Alexanderplatz"},
+  {q:"Welche Farben hat die deutsche Flagge?",h:"(Couleurs du drapeau allemand ?)",a:["schwarz rot gold","schwarz, rot, gold"],ok:"Schwarz, Rot, Gold"},
+  {q:"Wie heißt der Berliner Flughafen?",h:"(Comment s'appelle l'aéroport de Berlin ?)",a:["ber","berlin brandenburg"],ok:"BER (Berlin Brandenburg)"},
+  {q:"Was bedeutet 'Willkommen' auf Französisch?",h:"(Que signifie 'Willkommen' en français ?)",a:["bienvenue"],ok:"Bienvenue"},
+  {q:"In welchem Land liegt Berlin?",h:"(Dans quel pays se trouve Berlin ?)",a:["deutschland","germany","allemagne"],ok:"Deutschland"},
+  {q:"Wie sagt man 'Guten Morgen' auf Französisch?",h:"(Comment dit-on 'Guten Morgen' en français ?)",a:["bonjour"],ok:"Bonjour"},
+  {q:"Wie heißt das Olympiastadion in Berlin?",h:"(Stade olympique de Berlin ?)",a:["olympiastadion","olympiastadion berlin"],ok:"Olympiastadion Berlin"},
+];
+
+const SYM={K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘',P:'♙',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟','':''};
+const INIT=['rnbqkbnr','pppppppp','','','','','PPPPPPPP','RNBQKBNR'];
+
+let board,selected,validMoves,turn,scores,history,quizState,usedQ;
+
+function initGame(){
+  board=INIT.map(row=>row===''?Array(8).fill(''):row.split(''));
+  selected=null;validMoves=[];turn='white';
+  scores={white:0,black:0};history=[];quizState=null;usedQ=new Set();
+  document.getElementById('quiz-box').classList.remove('active');
+  document.getElementById('overlay').classList.remove('active');
+  renderCoords();renderBoard();updateUI();
+  setStatus('Blancs commencent. Sélectionnez une pièce.');
+}
+
+function renderCoords(){
+  ['coords-left','coords-right'].forEach(id=>{
+    const el=document.getElementById(id);
+    el.innerHTML='';
+    for(let r=0;r<8;r++){
+      const d=document.createElement('div');
+      d.className='coord-label';
+      d.textContent=8-r;
+      el.appendChild(d);
+    }
+  });
+}
+
+function renderBoard(){
+  const el=document.getElementById('board');
+  el.innerHTML='';
+  const inCheck=isInCheck(board,turn);
+  let kingCell=null;
+  if(inCheck) kingCell=findKing(board,turn);
+
+  for(let r=0;r<8;r++){
+    for(let c=0;c<8;c++){
+      const cell=document.createElement('div');
+      cell.className='cell '+(((r+c)%2===0)?'light':'dark');
+      cell.dataset.r=r;cell.dataset.c=c;
+
+      if(selected&&selected[0]===r&&selected[1]===c) cell.classList.add('selected');
+      const isValid=validMoves.some(m=>m[0]===r&&m[1]===c);
+      if(isValid){
+        const piece=board[r][c];
+        if(piece&&piece.trim()&&isEnemy(piece,turn)) cell.classList.add('valid-capture');
+        else cell.classList.add('valid-move');
+      }
+      if(kingCell&&kingCell[0]===r&&kingCell[1]===c) cell.classList.add('check-king');
+
+      const p=board[r][c];
+      if(p&&p.trim()){
+        const span=document.createElement('span');
+        span.className='piece';
+        span.textContent=SYM[p]||'';
+        cell.appendChild(span);
+      }
+      cell.addEventListener('click',()=>onCellClick(r,c));
+      el.appendChild(cell);
+    }
+  }
+}
+
+function onCellClick(r,c){
+  if(quizState) return;
+  const piece=board[r][c];
+
+  if(selected){
+    const isMove=validMoves.some(m=>m[0]===r&&m[1]===c);
+    if(isMove){
+      const target=board[r][c];
+      if(target&&target.trim()&&isEnemy(target,turn)){
+        startQuiz(selected,[r,c]);
+        return;
+      }
+      doMove(selected,[r,c]);
+      return;
+    }
+  }
+
+  if(piece&&piece.trim()&&isOwn(piece,turn)){
+    selected=[r,c];
+    validMoves=getLegalMoves(r,c,board,turn);
+    renderBoard();
+    setStatus(SYM[piece]+' sélectionné. Choisissez la destination.');
+  } else {
+    selected=null;validMoves=[];renderBoard();
+    setStatus(turn==='white'?'Blancs — sélectionnez une pièce.':'Noirs — sélectionnez une pièce.');
+  }
+}
+
+function doMove(from,to){
+  const [r1,c1]=from;const [r2,c2]=to;
+  const piece=board[r1][c1];
+  board[r2][c2]=piece;board[r1][c1]='';
+  if(piece==='P'&&r2===0){board[r2][c2]='Q';setStatus('♛ Promotion ! Pion → Dame');}
+  if(piece==='p'&&r2===7){board[r2][c2]='q';setStatus('♛ Promotion ! Pion → Dame');}
+  const fs=colName(c1)+(8-r1);const ts=colName(c2)+(8-r2);
+  history.unshift(fs+'→'+ts);
+  if(history.length>8)history.pop();
+  selected=null;validMoves=[];
+  turn=turn==='white'?'black':'white';
+  renderBoard();updateUI();checkEndGame();
+}
+
+function startQuiz(from,to){
+  const dispo=[...Array(QUESTIONS.length).keys()].filter(i=>!usedQ.has(i));
+  if(!dispo.length){usedQ.clear();}
+  const pool=dispo.length?dispo:[...Array(QUESTIONS.length).keys()];
+  const idx=pool[Math.floor(Math.random()*pool.length)];
+  usedQ.add(idx);
+  const q=QUESTIONS[idx];
+  quizState={from,to,q,attempts:0,maxAttempts:3};
+  document.getElementById('quiz-q').textContent=q.q;
+  document.getElementById('quiz-hint').textContent=q.h;
+  document.getElementById('quiz-attempts').textContent='Tentative 1 / 3';
+  document.getElementById('quiz-feedback').textContent='';
+  document.getElementById('quiz-input').value='';
+  document.getElementById('quiz-box').classList.add('active');
+  document.getElementById('quiz-input').focus();
+  const cap=board[to[0]][to[1]];
+  setStatus('⚔️ Capture : '+SYM[board[from[0]][from[1]]]+' prend '+SYM[cap]+'. Répondez !');
+}
+
+function submitQuiz(){
+  if(!quizState)return;
+  const input=document.getElementById('quiz-input').value.trim().toLowerCase();
+  const {q,from,to}=quizState;
+  quizState.attempts++;
+  if(q.a.some(a=>a.toLowerCase()===input)){
+    document.getElementById('quiz-feedback').className='quiz-feedback ok';
+    document.getElementById('quiz-feedback').textContent='✅ Richtig! "'+q.ok+'"';
+    scores[turn]++;
+    document.getElementById('sw').textContent=scores.white;
+    document.getElementById('sb').textContent=scores.black;
+    setTimeout(()=>{
+      document.getElementById('quiz-box').classList.remove('active');
+      quizState=null;
+      doMove(from,to);
+    },1200);
+  } else {
+    const rem=quizState.maxAttempts-quizState.attempts;
+    if(rem>0){
+      document.getElementById('quiz-feedback').className='quiz-feedback ko';
+      document.getElementById('quiz-feedback').textContent='❌ Falsch! '+rem+' tentative'+(rem>1?'s':'')+' restante'+(rem>1?'s':'')+'.';
+      document.getElementById('quiz-attempts').textContent='Tentative '+(quizState.attempts+1)+' / 3';
+      document.getElementById('quiz-input').value='';
+      document.getElementById('quiz-input').focus();
+    } else {
+      document.getElementById('quiz-feedback').className='quiz-feedback ko';
+      document.getElementById('quiz-feedback').textContent='❌ Bonne réponse : "'+q.ok+'". Capture annulée.';
+      setTimeout(()=>{
+        document.getElementById('quiz-box').classList.remove('active');
+        quizState=null;
+        selected=null;validMoves=[];
+        renderBoard();
+        setStatus('Capture annulée. Rejouez.');
+      },1800);
+    }
+  }
+}
+
+function updateUI(){
+  const dot=document.getElementById('turn-dot');
+  const txt=document.getElementById('turn-text');
+  dot.className='turn-dot '+(turn==='white'?'white':'black');
+  txt.textContent=turn==='white'?'Tour des Blancs ♔':'Tour des Noirs ♚';
+  document.getElementById('sw').textContent=scores.white;
+  document.getElementById('sb').textContent=scores.black;
+  document.getElementById('history').textContent=history.join('  ');
+  if(!quizState){
+    if(isInCheck(board,turn)){
+      setStatus('⚠️ ÉCHEC ! Les '+(turn==='white'?'Blancs':'Noirs')+' sont en échec !');
+    } else {
+      setStatus(turn==='white'?'Blancs — sélectionnez une pièce.':'Noirs — sélectionnez une pièce.');
+    }
+  }
+}
+
+function setStatus(msg){document.getElementById('status').textContent=msg;}
+
+function checkEndGame(){
+  if(!hasAnyLegalMove(board,turn)){
+    if(isInCheck(board,turn)){
+      const winner=turn==='white'?'Noirs ♚':'Blancs ♔';
+      showOverlay('Échec et Mat !','Les '+winner+' gagnent ! Blancs: '+scores.white+' | Noirs: '+scores.black);
+    } else {
+      showOverlay('Pat !','Partie nulle — aucun mouvement possible.');
+    }
+  }
+}
+
+function showOverlay(title,msg){
+  document.getElementById('overlay-title').textContent=title;
+  document.getElementById('overlay-msg').textContent=msg;
+  document.getElementById('overlay').classList.add('active');
+}
+
+function isOwn(p,t){return t==='white'?p===p.toUpperCase()&&p.trim():p===p.toLowerCase()&&p.trim()}
+function isEnemy(p,t){return t==='white'?p===p.toLowerCase()&&p.trim():p===p.toUpperCase()&&p.trim()}
+function inGrid(r,c){return r>=0&&r<8&&c>=0&&c<8}
+function colName(c){return'abcdefgh'[c]}
+
+function getLegalMoves(r,c,brd,t){
+  return getRawMoves(r,c,brd,t).filter(([dr,dc])=>!leavesKingInCheck(brd,r,c,dr,dc,t));
+}
+
+function leavesKingInCheck(brd,r,c,dr,dc,t){
+  const copy=brd.map(row=>[...row]);
+  copy[dr][dc]=copy[r][c];copy[r][c]='';
+  return isInCheck(copy,t);
+}
+
+function isInCheck(brd,t){
+  const king=findKing(brd,t);
+  if(!king)return true;
+  const [kr,kc]=king;
+  const opp=t==='white'?'black':'white';
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+    const p=brd[r][c];
+    if(!p||!p.trim())continue;
+    if(isOwn(p,opp)){
+      if(getRawMoves(r,c,brd,opp).some(([mr,mc])=>mr===kr&&mc===kc))return true;
+    }
+  }
+  return false;
+}
+
+function findKing(brd,t){
+  const k=t==='white'?'K':'k';
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++)if(brd[r][c]===k)return[r,c];
+  return null;
+}
+
+function hasAnyLegalMove(brd,t){
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+    const p=brd[r][c];
+    if(p&&p.trim()&&isOwn(p,t)&&getLegalMoves(r,c,brd,t).length>0)return true;
+  }
+  return false;
+}
+
+function getRawMoves(r,c,brd,t){
+  const p=brd[r][c];if(!p||!p.trim())return[];
+  const pl=p.toLowerCase();
+  if(pl==='p')return pawnMoves(r,c,brd,t);
+  if(pl==='r')return slideMoves(r,c,brd,t,[[0,1],[0,-1],[1,0],[-1,0]]);
+  if(pl==='b')return slideMoves(r,c,brd,t,[[1,1],[1,-1],[-1,1],[-1,-1]]);
+  if(pl==='q')return slideMoves(r,c,brd,t,[[0,1],[0,-1],[1,0],[-1,0],[1,1],[1,-1],[-1,1],[-1,-1]]);
+  if(pl==='n')return knightMoves(r,c,brd,t);
+  if(pl==='k')return kingMoves(r,c,brd,t);
+  return[];
+}
+
+function pawnMoves(r,c,brd,t){
+  const moves=[];const dir=t==='white'?-1:1;const start=t==='white'?6:1;
+  const nr=r+dir;
+  if(inGrid(nr,c)&&(!brd[nr][c]||!brd[nr][c].trim())){
+    moves.push([nr,c]);
+    if(r===start){const nr2=r+2*dir;if(!brd[nr2][c]||!brd[nr2][c].trim())moves.push([nr2,c]);}
+  }
+  for(const dc of[-1,1]){
+    const nc=c+dc;
+    if(inGrid(nr,nc)){const tgt=brd[nr][nc];if(tgt&&tgt.trim()&&isEnemy(tgt,t))moves.push([nr,nc]);}
+  }
+  return moves;
+}
+
+function slideMoves(r,c,brd,t,dirs){
+  const moves=[];
+  for(const[dr,dc]of dirs){
+    let nr=r+dr,nc=c+dc;
+    while(inGrid(nr,nc)){
+      const tgt=brd[nr][nc];
+      if(!tgt||!tgt.trim()){moves.push([nr,nc]);}
+      else if(isEnemy(tgt,t)){moves.push([nr,nc]);break;}
+      else break;
+      nr+=dr;nc+=dc;
+    }
+  }
+  return moves;
+}
+
+function knightMoves(r,c,brd,t){
+  const moves=[];
+  for(const[dr,dc]of[[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]){
+    const nr=r+dr,nc=c+dc;
+    if(inGrid(nr,nc)){const tgt=brd[nr][nc];if(!tgt||!tgt.trim()||isEnemy(tgt,t))moves.push([nr,nc]);}
+  }
+  return moves;
+}
+
+function kingMoves(r,c,brd,t){
+  const moves=[];
+  for(const[dr,dc]of[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]]){
+    const nr=r+dr,nc=c+dc;
+    if(inGrid(nr,nc)){const tgt=brd[nr][nc];if(!tgt||!tgt.trim()||isEnemy(tgt,t))moves.push([nr,nc]);}
+  }
+  return moves;
+}
+
+document.getElementById('quiz-submit').addEventListener('click',submitQuiz);
+document.getElementById('quiz-input').addEventListener('keydown',e=>{if(e.key==='Enter')submitQuiz();});
+document.getElementById('btn-new').addEventListener('click',initGame);
+document.getElementById('btn-resign').addEventListener('click',()=>{
+  const winner=turn==='white'?'Noirs ♚':'Blancs ♔';
+  showOverlay('Abandon','Les '+(turn==='white'?'Blancs':'Noirs')+' abandonnent. '+winner+' gagnent !');
+});
+document.getElementById('overlay-btn').addEventListener('click',initGame);
+
+initGame();
+</script>
+</body>
+</html>
